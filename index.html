@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Caffè Gruppo</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        function CaffeTracker() {
+            const [persone, setPersone] = useState([
+                { id: 1, nome: 'Mario', pagati: 3, fruiti: 2 },
+                { id: 2, nome: 'Lucia', pagati: 2, fruiti: 4 },
+                { id: 3, nome: 'Giovanni', pagati: 1, fruiti: 1 }
+            ]);
+            
+            const [pagante, setPagante] = useState(null);
+            const [fruitori, setFruitori] = useState([]);
+            const [nuovoNome, setNuovoNome] = useState('');
+            const [storico, setStorico] = useState([]);
+
+            const aggiungiPersona = () => {
+                if (nuovoNome.trim()) {
+                    const nuovaPersona = {
+                        id: Date.now(),
+                        nome: nuovoNome.trim(),
+                        pagati: 0,
+                        fruiti: 0
+                    };
+                    setPersone([...persone, nuovaPersona]);
+                    setNuovoNome('');
+                }
+            };
+
+            const rimuoviPersona = (id) => {
+                setPersone(persone.filter(p => p.id !== id));
+                if (pagante === id) setPagante(null);
+                setFruitori(fruitori.filter(fId => fId !== id));
+            };
+
+            const toggleFruitore = (id) => {
+                if (fruitori.includes(id)) {
+                    setFruitori(fruitori.filter(fId => fId !== id));
+                } else {
+                    setFruitori([...fruitori, id]);
+                }
+            };
+
+            const registraCaffe = () => {
+                if (pagante && fruitori.length > 0) {
+                    const numCaffe = fruitori.length;
+                    const nuovePersone = persone.map(p => {
+                        let newP = { ...p };
+                        
+                        if (p.id === pagante) {
+                            newP.pagati = p.pagati + numCaffe;
+                        }
+                        
+                        if (fruitori.includes(p.id)) {
+                            newP.fruiti = p.fruiti + 1;
+                        }
+                        
+                        return newP;
+                    });
+                    
+                    setPersone(nuovePersone);
+                    
+                    const nomePagante = persone.find(p => p.id === pagante)?.nome;
+                    setStorico([
+                        {
+                            data: new Date().toLocaleString('it-IT'),
+                            nome: nomePagante,
+                            caffe: numCaffe
+                        },
+                        ...storico
+                    ]);
+                    
+                    setPagante(null);
+                    setFruitori([]);
+                }
+            };
+
+            const inviaWhatsApp = () => {
+                const oggi = new Date().toLocaleDateString('it-IT');
+                let messaggio = `☕ REPORT CAFFE - ${oggi}\n\n`;
+                
+                messaggio += 'Nome | Pagati | Fruiti | Delta\n';
+                messaggio += '----------------------------\n';
+                
+                persone.forEach(p => {
+                    const delta = p.pagati - p.fruiti;
+                    messaggio += `${p.nome} | ${p.pagati} | ${p.fruiti} | ${delta > 0 ? '+' : ''}${delta}\n`;
+                });
+                
+                messaggio += '\n📋 STORICO\n';
+                storico.forEach(s => {
+                    messaggio += `${s.data} - ${s.nome}: ${s.caffe} caffe\n`;
+                });
+                
+                const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(messaggio)}`;
+                window.open(url, '_blank');
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 p-8">
+                    <div className="max-w-6xl mx-auto bg-white rounded-2xl shadow-2xl p-8">
+                        <h1 className="text-4xl font-bold text-amber-800 mb-8 text-center">
+                            ☕ Gestione Caffè del Gruppo
+                        </h1>
+
+                        <div className="mb-8 overflow-x-auto">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="bg-amber-600 text-white">
+                                        <th className="p-4 text-left rounded-tl-lg">Nome</th>
+                                        <th className="p-4 text-center">Pagante</th>
+                                        <th className="p-4 text-center">Fruitore</th>
+                                        <th className="p-4 text-center">Caffè Pagati</th>
+                                        <th className="p-4 text-center">Caffè Fruiti</th>
+                                        <th className="p-4 text-center">Delta</th>
+                                        <th className="p-4 text-center rounded-tr-lg">Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {persone.map((persona, idx) => {
+                                        const delta = persona.pagati - persona.fruiti;
+                                        return (
+                                            <tr key={persona.id} className={idx % 2 === 0 ? 'bg-amber-50' : 'bg-white'}>
+                                                <td className="p-4 font-semibold text-gray-800">{persona.nome}</td>
+                                                <td className="p-4 text-center">
+                                                    <input
+                                                        type="radio"
+                                                        name="pagante"
+                                                        checked={pagante === persona.id}
+                                                        onChange={() => setPagante(persona.id)}
+                                                        className="w-5 h-5 cursor-pointer accent-amber-600"
+                                                    />
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={fruitori.includes(persona.id)}
+                                                        onChange={() => toggleFruitore(persona.id)}
+                                                        className="w-5 h-5 cursor-pointer accent-green-600"
+                                                    />
+                                                </td>
+                                                <td className="p-4 text-center font-bold text-blue-600">{persona.pagati}</td>
+                                                <td className="p-4 text-center font-bold text-green-600">{persona.fruiti}</td>
+                                                <td className={`p-4 text-center font-bold ${delta > 0 ? 'text-red-600' : delta < 0 ? 'text-green-600' : 'text-gray-600'}`}>
+                                                    {delta > 0 ? '+' : ''}{delta}
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    <button
+                                                        onClick={() => rimuoviPersona(persona.id)}
+                                                        className="p-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
+                                                    >
+                                                        🗑️
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div className="mb-8 text-center">
+                            <button
+                                onClick={registraCaffe}
+                                disabled={!pagante || fruitori.length === 0}
+                                className="px-8 py-4 bg-gradient-to-r from-amber-500 to-orange-600 text-white text-xl font-bold rounded-xl hover:from-amber-600 hover:to-orange-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg"
+                            >
+                                Registra Caffè
+                            </button>
+                        </div>
+
+                        <div className="bg-gradient-to-r from-blue-50 to-blue-100 p-6 rounded-xl mb-8">
+                            <h2 className="text-2xl font-bold text-blue-800 mb-4 flex items-center gap-2">
+                                👤 Aggiungi Persona
+                            </h2>
+                            <div className="flex gap-4">
+                                <input
+                                    type="text"
+                                    placeholder="Nome"
+                                    value={nuovoNome}
+                                    onChange={(e) => setNuovoNome(e.target.value)}
+                                    onKeyPress={(e) => e.key === 'Enter' && aggiungiPersona()}
+                                    className="flex-1 p-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500"
+                                />
+                                <button
+                                    onClick={aggiungiPersona}
+                                    className="px-6 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition"
+                                >
+                                    Aggiungi
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="bg-gradient-to-r from-green-50 to-emerald-100 p-6 rounded-xl mb-6">
+                            <h2 className="text-2xl font-bold text-green-800 mb-4">📋 Storico</h2>
+                            {storico.length === 0 ? (
+                                <p className="text-gray-600 italic">Nessuna registrazione ancora...</p>
+                            ) : (
+                                <div className="space-y-2 max-h-60 overflow-y-auto">
+                                    {storico.map((s, idx) => (
+                                        <div key={idx} className="bg-white p-3 rounded-lg shadow">
+                                            <span className="font-semibold text-gray-700">{s.data}</span> - 
+                                            <span className="text-green-700 font-bold"> {s.nome}</span> ha pagato 
+                                            <span className="text-amber-700 font-bold"> {s.caffe} caffè</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="text-center">
+                            <button
+                                onClick={inviaWhatsApp}
+                                disabled={storico.length === 0}
+                                className="px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white text-xl font-bold rounded-xl hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg flex items-center gap-3 mx-auto"
+                            >
+                                📤 Invia Report su WhatsApp
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<CaffeTracker />, document.getElementById('root'));
+    </script>
+</body>
+</html>
